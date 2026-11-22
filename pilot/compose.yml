@@ -1,0 +1,23 @@
+name: openf1-pilot
+services:
+  pitwall:
+    build: .
+    image: openf1-pilot:${PILOT_RELEASE:-local}
+    ports:
+      - "${PILOT_BIND:-192.168.1.10}:${PILOT_PORT:-3050}:8080"
+    environment:
+      OPENF1_UPSTREAM: ${OPENF1_UPSTREAM:-https://api.openf1.org/v1}
+      OPENF1_TOKEN: ${OPENF1_TOKEN:-}
+    network_mode: bridge
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 192m
+    cpus: 0.75
+    pids_limit: 80
+    logging:
+      driver: json-file
+      options:
+        max-size: 5m
+        max-file: "2"

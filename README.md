@@ -71,3 +71,12 @@ If you find this project useful, consider supporting its long-term sustainabilit
 
 OpenF1 is an unofficial project and is not affiliated with Formula 1 companies.
 All F1-related trademarks are owned by Formula One Licensing B.V.
+
+## Pitwall pilot: website and phone app
+
+The visual race-weekend dashboard lives in [`pilot/`](pilot/README.md).
+It covers practice, qualifying and races with replay, circuit positions,
+lap comparisons, tyre compounds, weather and race-control messages.
+Run `python3 pilot/server.py`, then open `http://localhost:8080`.
+It uses the public OpenF1 API by default; the existing ingestion/API stack
+is not required for the pilot. The same interface installs as a PWA over HTTPS.
