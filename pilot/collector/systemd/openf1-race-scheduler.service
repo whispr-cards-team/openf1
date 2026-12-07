@@ -1,0 +1,11 @@
+[Unit]
+Description=Check the F1 calendar and launch race capture when due
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /home/pi/docker/openf1-collector/schedule_race.py
+Nice=5
+StandardOutput=journal
+StandardError=journal

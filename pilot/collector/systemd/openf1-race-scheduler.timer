@@ -1,0 +1,11 @@
+[Unit]
+Description=Check upcoming F1 races every five minutes
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=5min
+AccuracySec=30s
+Unit=openf1-race-scheduler.service
+
+[Install]
+WantedBy=timers.target

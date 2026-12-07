@@ -30,9 +30,14 @@ ENDPOINTS = {
     "location",
     "intervals",
     "meetings",
+    "circuit",
+    "session_result",
+    "championship_drivers",
+    "championship_teams",
 }
 FILTERS = {
     "year",
+    "circuit_key",
     "meeting_key",
     "session_key",
     "driver_number",
@@ -59,7 +64,20 @@ def validated_query(endpoint, query):
             raise ValueError("Ongeldig filter.")
         if not re.fullmatch(r"[\w .:+\-TZ]*", value):
             raise ValueError("Ongeldige filterwaarde.")
-    if endpoint not in {"sessions", "meetings"}:
+    if endpoint == "circuit":
+        filters = dict(pairs)
+        if (
+            set(filters) != {"circuit_key", "year"}
+            or not filters["circuit_key"].isdigit()
+            or not filters["year"].isdigit()
+        ):
+            raise ValueError("Circuitnummer en jaar zijn vereist.")
+        if (
+            not 1 <= int(filters["circuit_key"]) <= 10000
+            or not 1950 <= int(filters["year"]) <= 2100
+        ):
+            raise ValueError("Ongeldig circuitnummer of jaar.")
+    if endpoint not in {"sessions", "meetings", "circuit"}:
         if not any(
             k == "session_key" and (v.isdigit() or v == "latest") for k, v in pairs
         ):
@@ -90,14 +108,44 @@ class UpstreamError(Exception):
 
 
 class OpenF1Cache:
-    def __init__(self, base_url, token="", interval=2.1):
+    def __init__(
+        self, base_url, token="", interval=2.1, local_base="", local_session_file=""
+    ):
         self.base = base_url.rstrip("/")
+        self.local_base = local_base.rstrip("/")
+        self.local_session_file = local_session_file
         self.token = token
         self.interval = interval
         self.lock = threading.Lock()
         self.entries = OrderedDict()
         self.bytes = 0
         self.next_request = 0
+
+    def _capture_matches(self, normalized):
+        if not self.local_base or not self.local_session_file:
+            return False
+        requested = dict(parse_qsl(normalized)).get("session_key")
+        if not requested:
+            return False
+        try:
+            with open(self.local_session_file, encoding="utf-8") as capture:
+                return str(json.load(capture).get("session_key")) == requested
+        except (OSError, ValueError, TypeError):
+            return False
+
+    @staticmethod
+    def _fetch_list(base, endpoint, normalized):
+        request = Request(
+            f"{base.rstrip('/')}/{endpoint}?{normalized}",
+            headers={"Accept": "application/json"},
+        )
+        with urlopen(request, timeout=12) as response:
+            body = response.read(MAX_RESPONSE + 1)
+        if len(body) > MAX_RESPONSE:
+            raise UpstreamError(502, "De dataset is te groot. Kies een korter tijdvenster.")
+        if not isinstance(json.loads(body), list):
+            raise UpstreamError(502, "De datadienst gaf een onverwacht antwoord.")
+        return body
 
     def get(self, endpoint, query):
         normalized = validated_query(endpoint, query)
@@ -108,24 +156,54 @@ class OpenF1Cache:
             if cached and now < cached[0]:
                 self.entries.move_to_end(key)
                 return cached[1], "HIT"
-            wait = self.next_request - now
-            if wait > 0:
-                time.sleep(wait)
-            self.next_request = time.monotonic() + self.interval
+            local_capture = endpoint != "circuit" and self._capture_matches(normalized)
+            if not local_capture:
+                wait = self.next_request - now
+                if wait > 0:
+                    time.sleep(wait)
+                self.next_request = time.monotonic() + self.interval
             headers = {"Accept": "application/json", "User-Agent": "OpenF1-Pilot/1.0"}
-            if self.token:
+            if self.token and endpoint != "circuit":
                 headers["Authorization"] = "Bearer " + self.token
             try:
-                request = Request(
-                    self.base + "/" + endpoint + "?" + normalized, headers=headers
-                )
-                with urlopen(request, timeout=25) as response:
-                    body = response.read(MAX_RESPONSE + 1)
+                body = None
+                if endpoint != "circuit" and self._capture_matches(normalized):
+                    try:
+                        captured = self._fetch_list(self.local_base, endpoint, normalized)
+                        if json.loads(captured):
+                            body = captured
+                    except (HTTPError, URLError, TimeoutError, OSError, UpstreamError):
+                        pass
+                if body is None:
+                    if local_capture:
+                        wait = self.next_request - time.monotonic()
+                        if wait > 0:
+                            time.sleep(wait)
+                        self.next_request = time.monotonic() + self.interval
+                    if endpoint == "circuit":
+                        filters = dict(parse_qsl(normalized))
+                        url = (
+                            "https://api.multiviewer.app/api/v1/circuits/"
+                            + filters["circuit_key"]
+                            + "/"
+                            + filters["year"]
+                        )
+                    else:
+                        url = self.base + "/" + endpoint + "?" + normalized
+                    request = Request(url, headers=headers)
+                    with urlopen(request, timeout=25) as response:
+                        body = response.read(MAX_RESPONSE + 1)
                 if len(body) > MAX_RESPONSE:
                     raise UpstreamError(
                         502, "De dataset is te groot. Kies een korter tijdvenster."
                     )
-                if not isinstance(json.loads(body), list):
+                payload = json.loads(body)
+                if endpoint == "circuit":
+                    if not isinstance(payload, dict) or not isinstance(
+                        payload.get("marshalSectors"), list
+                    ):
+                        raise UpstreamError(502, "Sectorgrenzen zijn niet beschikbaar.")
+                elif not isinstance(payload, list):
                     raise UpstreamError(502, "OpenF1 gaf een onverwacht antwoord.")
             except HTTPError as error:
                 status = error.code if error.code in {401, 403, 404, 429} else 502
@@ -135,6 +213,18 @@ class OpenF1Cache:
                 # filtered window. Preserve that meaning, not an invented position.
                 if status == 404 and b"No results found" in detail:
                     body = b"[]"
+                elif (
+                    status == 401
+                    and endpoint != "circuit"
+                    and b"Live F1 session in progress" in detail
+                    and self.local_base
+                ):
+                    try:
+                        body = self._fetch_list(self.local_base, endpoint, normalized)
+                        if not json.loads(body):
+                            raise UpstreamError(status, "OpenF1-data is tijdelijk geblokkeerd tijdens een live sessie. Probeer het na afloop opnieuw.")
+                    except (HTTPError, URLError, TimeoutError, OSError, UpstreamError):
+                        raise UpstreamError(status, "OpenF1-data is tijdelijk geblokkeerd tijdens een live sessie. Probeer het na afloop opnieuw.") from None
                 else:
                     if status in {401, 403}:
                         message = "Deze sessie vereist OpenF1 live-toegang. Kies een afgelopen sessie."
@@ -149,9 +239,11 @@ class OpenF1Cache:
             except (URLError, TimeoutError, OSError, json.JSONDecodeError):
                 raise UpstreamError(
                     502,
-                    "OpenF1 is tijdelijk niet bereikbaar. Probeer opnieuw of open de demo.",
+                    "OpenF1 is tijdelijk niet bereikbaar. Probeer het later opnieuw.",
                 ) from None
             ttl = 60 if endpoint in {"sessions", "meetings"} else 30
+            if endpoint == "circuit":
+                ttl = 86400
             if endpoint == "location":
                 from datetime import datetime
 
@@ -214,6 +306,25 @@ class PilotHandler(SimpleHTTPRequestHandler):
         if path.path == "/healthz":
             self.reply(200, {"status": "ok", "service": "openf1-pilot"})
             return
+        if path.path == "/api/wec/current":
+            try:
+                snapshot_path = self.server.wec_snapshot_file
+                if not snapshot_path:
+                    raise FileNotFoundError
+                with open(snapshot_path, "rb") as source:
+                    body = source.read(3 * 1024 * 1024 + 1)
+                if len(body) > 3 * 1024 * 1024:
+                    self.reply(502, {"error": "WEC-timingbestand is te groot."})
+                    return
+                snapshot = json.loads(body)
+                if not isinstance(snapshot, dict):
+                    raise ValueError("Invalid WEC snapshot")
+                self.reply(200, snapshot)
+            except FileNotFoundError:
+                self.reply(200, {"data": None, "error": "WEC-pilot wacht op de eerste timinggegevens."})
+            except (OSError, ValueError, json.JSONDecodeError):
+                self.reply(502, {"error": "WEC-timinggegevens zijn tijdelijk onleesbaar."})
+            return
         if path.path.startswith("/api/"):
             try:
                 body, cache = self.server.upstream.get(path.path[5:], path.query)
@@ -244,8 +355,9 @@ class PilotServer(ThreadingHTTPServer):
     daemon_threads = True
     request_queue_size = 32
 
-    def __init__(self, address, upstream):
+    def __init__(self, address, upstream, wec_snapshot_file=""):
         self.upstream = upstream
+        self.wec_snapshot_file = wec_snapshot_file
         super().__init__(address, PilotHandler)
 
 
@@ -262,9 +374,27 @@ def main():
         raise SystemExit(
             "OPENF1_UPSTREAM must be an HTTP(S) base URL without credentials or query."
         )
-    cache = OpenF1Cache(base, os.environ.get("OPENF1_TOKEN", ""))
+    local_base = os.environ.get("OPENF1_LOCAL_UPSTREAM", "")
+    if local_base:
+        local = urlsplit(local_base)
+        if (
+            local.scheme not in {"http", "https"}
+            or not local.hostname
+            or local.query
+            or local.fragment
+            or local.username
+        ):
+            raise SystemExit("OPENF1_LOCAL_UPSTREAM must be an HTTP(S) base URL without credentials or query.")
+    cache = OpenF1Cache(
+        base,
+        os.environ.get("OPENF1_TOKEN", ""),
+        local_base=local_base,
+        local_session_file=os.environ.get("OPENF1_LOCAL_SESSION_FILE", ""),
+    )
     host, port = os.environ.get("HOST", "0.0.0.0"), int(os.environ.get("PORT", "8080"))
-    with PilotServer((host, port), cache) as server:
+    with PilotServer(
+        (host, port), cache, os.environ.get("WEC_SNAPSHOT_FILE", "")
+    ) as server:
         print(f"OpenF1 Pilot: http://{host}:{port}", flush=True)
         try:
             server.serve_forever()

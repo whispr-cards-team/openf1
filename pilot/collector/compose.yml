@@ -1,0 +1,52 @@
+name: openf1-race-capture
+services:
+  mongo:
+    # Pi CPU is ARMv8.0; MongoDB 5+ requires ARMv8.2 on arm64.
+    image: mongo:4.4.18
+    container_name: openf1-race-mongo
+    command: ["mongod", "--bind_ip_all", "--wiredTigerCacheSizeGB", "0.5"]
+    network_mode: bridge
+    volumes:
+      - ./data/mongo:/data/db
+    ports:
+      - "172.17.0.1:27018:27017"
+    restart: unless-stopped
+    mem_limit: 1024m
+    cpus: 1.0
+    pids_limit: 120
+    healthcheck:
+      test: ["CMD", "mongo", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+  api:
+    image: openf1-race-capture:c59d8793f52d
+    build: ./openf1
+    container_name: openf1-race-api
+    network_mode: bridge
+    entrypoint: ["uvicorn", "--host=0.0.0.0", "--port=8000", "openf1.services.query_api.app:app"]
+    environment:
+      MONGO_CONNECTION_STRING: mongodb://172.17.0.1:27018
+      OPENF1_DB_NAME: openf1-livetiming
+    ports:
+      - "172.17.0.1:8001:8000"
+    restart: unless-stopped
+    mem_limit: 384m
+    cpus: 0.75
+    pids_limit: 80
+  collector:
+    image: openf1-race-capture:c59d8793f52d
+    build: ./openf1
+    container_name: openf1-race-collector
+    network_mode: bridge
+    environment:
+      ROLE: ingest-realtime
+      # The upstream package parses the MQTT port even when MQTT is disabled.
+      OPENF1_MQTT_PORT: 1883
+      MONGO_CONNECTION_STRING: mongodb://172.17.0.1:27018
+      OPENF1_DB_NAME: openf1-livetiming
+    restart: "no"
+    mem_limit: 768m
+    cpus: 1.25
+    pids_limit: 100
+    init: true

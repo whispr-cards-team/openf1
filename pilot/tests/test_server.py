@@ -1,5 +1,6 @@
 """Real HTTP contract and failure tests with a deterministic upstream."""
 import gzip
+import io
 import json
 import sys
 import threading
@@ -7,6 +8,7 @@ import unittest
 from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from unittest.mock import patch
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
@@ -89,6 +91,41 @@ class PilotTests(unittest.TestCase):
         FixtureHandler.mode = "empty"
         body, _ = self.cache.get("drivers", "session_key=1234")
         self.assertEqual(json.loads(body), [])
+
+    def test_circuit_reference_has_fixed_host_and_never_receives_openf1_credentials(
+        self,
+    ):
+        requests = []
+        body = json.dumps(
+            {"marshalSectors": [{"number": 1, "trackPosition": {"x": 10, "y": 20}}]}
+        ).encode()
+
+        def source(request, timeout):
+            requests.append(request)
+            return io.BytesIO(body)
+
+        cache = OpenF1Cache(
+            "http://localhost:9999", token="test-only-openf1-token", interval=0
+        )
+        with patch("server.urlopen", source):
+            first, _ = cache.get("circuit", "circuit_key=55&year=2025")
+            second, status = cache.get("circuit", "year=2025&circuit_key=55")
+        self.assertEqual(first, body)
+        self.assertEqual(second, body)
+        self.assertEqual(status, "HIT")
+        self.assertEqual(len(requests), 1)
+        self.assertEqual(
+            requests[0].full_url, "https://api.multiviewer.app/api/v1/circuits/55/2025"
+        )
+        self.assertIsNone(requests[0].get_header("Authorization"))
+        for query in [
+            "year=2025",
+            "circuit_key=55&year=2025&url=example",
+            "circuit_key=0&year=2025",
+            "circuit_key=55&year=9999",
+        ]:
+            with self.subTest(query=query), self.assertRaises(ValueError):
+                validated_query("circuit", query)
 
     def test_pilot_safety_rejects_unbounded_queries_and_arbitrary_targets(self):
         for endpoint, query in [

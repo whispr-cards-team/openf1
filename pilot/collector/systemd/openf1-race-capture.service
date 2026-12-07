@@ -1,0 +1,14 @@
+[Unit]
+Description=Capture the current F1 Grand Prix with the local OpenF1 collector
+Wants=network-online.target docker.service
+After=network-online.target docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/home/pi/docker/openf1-collector/start_race.sh
+TimeoutStartSec=5h
+Nice=5
+IOSchedulingClass=best-effort
+IOSchedulingPriority=6
+StandardOutput=journal
+StandardError=journal

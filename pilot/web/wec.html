@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#122337">
+  <title>WEC live timing · Pitwall</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script type="module" src="/wec.js"></script>
+</head>
+<body class="wec-page">
+  <header class="topbar">
+    <a class="brand" href="/" aria-label="Terug naar OpenF1 Pitwall"><svg viewBox="0 0 40 32" aria-hidden="true"><path d="M3 24 15 7h22L25 24H3Z" fill="#77d5ee"/><path d="m13 24 12-17h5L18 24Z" fill="#122337"/></svg><span>Pitwall <strong>WEC</strong></span></a>
+    <span class="pilot-label">Pilot</span>
+    <a class="wec-back" href="/">Terug naar F1</a>
+  </header>
+  <main class="wec-main">
+    <section class="wec-intro">
+      <p class="eyebrow">Publieke FIA WEC timingfeed</p>
+      <h1 id="wec-title">WEC timing laden…</h1>
+      <p id="wec-subtitle">De Pi leest de openbaar gelinkte timingdata uit.</p>
+    </section>
+    <section class="wec-status panel" aria-label="Feedstatus">
+      <div><span>Feedstatus</span><strong id="wec-state">Verbinden…</strong></div>
+      <div><span>Bron bijgewerkt</span><strong id="wec-source-time">—</strong></div>
+      <div><span>Pi laatst gecontroleerd</span><strong id="wec-check-time">—</strong></div>
+      <p id="wec-message" role="status" aria-live="polite"></p>
+    </section>
+    <section class="panel wec-timing" aria-labelledby="wec-table-title">
+      <div class="panel-heading"><div><h2 id="wec-table-title">Klassering</h2><p id="wec-session-meta">Wacht op timingdata</p></div><a href="https://www.fiawec.com/en/page/live-fiawec" target="_blank" rel="noreferrer">Officiële timing ↗</a></div>
+      <div class="wec-table-scroll"><table><caption class="sr-only">Officiële WEC-klassering met auto, klasse, ronden, tijden en sectoren</caption><thead><tr><th>Pos</th><th>Auto / team</th><th>Klasse</th><th>Ronden</th><th>Laatste ronde</th><th>Gap</th><th>Beste ronde</th><th>S1 · S2 · S3</th></tr></thead><tbody id="wec-rows"><tr><td colspan="8">Wachten op de eerste timinggegevens…</td></tr></tbody></table></div>
+    </section>
+    <p class="wec-footnote">Bron: publiek beschikbare JSON die de FIA WEC-livepagina gebruikt. De officiële FIAWEC+ realtimefeed is niet uitgelezen of omzeild. Gegevens worden alleen getoond wanneer de publieke bron ze bijwerkt.</p>
+  </main>
+</body>
+</html>

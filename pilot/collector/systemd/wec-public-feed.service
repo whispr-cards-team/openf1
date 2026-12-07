@@ -1,0 +1,25 @@
+[Unit]
+Description=Capture public FIA WEC live timing for the OpenF1 Pitwall pilot
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+User=pi
+Group=pi
+Environment=WEC_DATA_DIR=/home/pi/docker/openf1-pilot/local-data
+ExecStart=/usr/bin/python3 /home/pi/docker/wec-pilot/wec_collector.py
+Restart=always
+RestartSec=10
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+ReadWritePaths=/home/pi/docker/openf1-pilot/local-data
+MemoryMax=128M
+CPUQuota=20%
+
+[Install]
+WantedBy=multi-user.target

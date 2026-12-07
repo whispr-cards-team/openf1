@@ -13,42 +13,57 @@
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="stylesheet" href="/styles.css">
   <script type="module" src="/app.js"></script>
+  <script type="module" src="/season.js"></script>
 </head>
 <body>
   <a href="#main" class="skip">Naar het dashboard</a>
   <header class="topbar">
     <a class="brand" href="/" aria-label="OpenF1 Pitwall startpagina"><svg viewBox="0 0 40 32" aria-hidden="true"><path d="M3 24 15 7h22L25 24H3Z" fill="#77d5ee"/><path d="m13 24 12-17h5L18 24Z" fill="#122337"/></svg><span>OpenF1 <strong>Pitwall</strong></span></a>
     <span class="pilot-label">Pilot</span>
-    <div class="top-actions"><span id="connection" class="connection">Demonstratie</span><button id="install" class="quiet">Installeer app</button></div>
+    <a id="next-event" class="next-event" href="#season-dialog" hidden><span id="countdown-label">Volgend evenement</span><strong id="countdown">—</strong><span id="countdown-name"></span></a>
+    <div class="top-actions"><a class="quiet wec-link" href="/wec.html" aria-label="WEC live timing">WEC live</a><button id="season-open" class="quiet">Seizoen</button><span id="connection" class="connection">OpenF1-data</span><button id="screen-mode" class="quiet" aria-label="Schermmodus" title="Alleen het dashboard op één scherm" aria-pressed="false">Schermmodus</button><button id="install" class="quiet" aria-label="Installeer app" title="Installeer app">Installeer app</button></div>
   </header>
   <main id="main">
     <section class="weekend" aria-labelledby="weekend-title">
-      <div class="weekend-intro"><p class="eyebrow">Jouw plek aan de pitmuur</p><h1 id="weekend-title">Dutch Grand Prix</h1><p id="weekend-meta">Zandvoort · Demonstratieweekend</p></div>
-      <div class="session-picker"><label for="year">Seizoen</label><select id="year"></select><label for="meeting">Grand Prix</label><select id="meeting"><option value="demo">Dutch Grand Prix — demo</option></select><button id="load-data" class="primary">Laad OpenF1-data</button><button id="demo" class="quiet" hidden>Open demo</button></div>
+      <div class="weekend-intro"><p class="eyebrow">Jouw plek aan de pitmuur</p><h1 id="weekend-title">Raceweekend laden…</h1><p id="weekend-meta">Meest recente OpenF1-data</p></div>
+      <div class="session-picker"><label for="year">Seizoen</label><select id="year"></select><label for="meeting">Grand Prix</label><select id="meeting"><option value="">Raceweekenden laden…</option></select><button id="load-data" class="primary">Laad OpenF1-data</button></div>
     </section>
     <div class="sessionbar"><nav id="sessions" aria-label="Sessies van dit weekend"></nav><button id="refresh" class="quiet" title="Laad de geselecteerde sessie opnieuw">Vernieuwen</button></div>
     <div id="notice" class="notice" role="status" aria-live="polite">Demo: gesimuleerde tijden en posities. Laad OpenF1-data om een echte sessie te bekijken.</div>
     <section class="workspace" aria-label="Sessiedashboard">
       <section class="timing panel" aria-labelledby="timing-title">
         <div class="panel-heading"><h2 id="timing-title">Klassering</h2><span id="timing-mode">Racepositie</span></div>
-        <p class="table-help">Kies maximaal twee coureurs om te vergelijken.</p>
-        <div class="timing-scroll"><table><caption class="sr-only">Positie, coureur, band en snelste rondetijd</caption><thead><tr><th scope="col">Pos</th><th scope="col">Coureur</th><th scope="col"><abbr title="Bandencompound">Band</abbr></th><th scope="col" id="time-column">Beste ronde</th></tr></thead><tbody id="standings"></tbody></table></div>
-        <div class="table-footer"><span id="driver-count">20 coureurs</span><span id="completed-lap">—</span></div>
+        <p class="table-help">Klik op een coureur voor sectortijden en de strijd om positie. Maximaal twee coureurs vergelijken.</p>
+        <div class="timing-scroll"><table><caption class="sr-only">Positie, coureur, band, beste ronde, verschil met voorligger en achterstand op koploper</caption><thead><tr><th scope="col">Pos</th><th scope="col">Coureur</th><th scope="col"><abbr title="Bandencompound">Band</abbr></th><th scope="col" id="time-column">Beste / verschil</th></tr></thead><tbody id="standings"></tbody></table></div>
+        <div class="table-footer"><span id="driver-count">20 coureurs</span><span id="gap-status">V voorligger · K koploper</span><span id="completed-lap">—</span></div>
       </section>
-      <section class="track panel" aria-labelledby="track-title">
-        <div class="panel-heading"><div><h2 id="track-title">Op het circuit</h2><p id="track-subtitle">Schematische demonstratie</p></div><span id="session-status" class="status-pill">Replay</span></div>
-        <div class="map-wrap"><svg id="circuit" viewBox="0 0 1000 570" role="img" aria-labelledby="map-title map-desc"><title id="map-title">Circuit en coureursposities</title><desc id="map-desc">Kies een tijdstip op de tijdlijn om de posities te bekijken.</desc><defs><pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="1" fill="#365066"/></pattern></defs><rect width="1000" height="570" fill="url(#grid)"/><path id="track-shadow" class="track-shadow"/><path id="track-path" class="track-path"/><path id="track-selected" class="track-selected"/><g id="map-drivers"></g><g id="start-line"></g><text id="map-empty" x="500" y="280" text-anchor="middle" fill="#b5c4d3" font-size="20"></text></svg>
-        <div class="map-legend"><span><i class="legend-dot selected-dot"></i> Geselecteerde coureurs</span><span id="map-quality">Gesimuleerde posities</span></div></div>
+      <section id="circuit-panel" class="track panel" aria-labelledby="track-title">
+        <div class="panel-heading"><div><h2 id="track-title">Op het circuit</h2><p id="track-subtitle">Wachten op sessiedata</p><p id="screen-session"></p></div><div class="session-indicators"><div class="lap-heading"><strong id="lap-counter" class="lap-counter">Ronde —</strong><button id="exit-screen" class="quiet" aria-label="Schermmodus sluiten" title="Schermmodus sluiten (Esc)">×</button></div><span id="session-status" class="status-pill">—</span></div></div>
+        <div class="map-wrap"><div id="flag-banner" class="flag-banner" role="status" aria-live="polite" hidden><span class="flag-symbol" aria-hidden="true">⚑</span><div><strong id="flag-title"></strong><p id="flag-detail"></p></div></div><svg id="circuit" viewBox="0 0 1000 570" role="group" aria-labelledby="map-title map-desc"><title id="map-title">Circuit en coureursposities</title><desc id="map-desc">Kies een tijdstip op de tijdlijn om de posities te bekijken.</desc><defs><pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="1" fill="#365066"/></pattern></defs><rect width="1000" height="570" fill="url(#grid)"/><path id="track-shadow" class="track-shadow"/><path id="track-path" class="track-path"/><path id="track-selected" class="track-selected"/><g id="timing-sector-highlights"></g><g id="map-drivers"></g><g id="start-line"></g><text id="map-empty" x="500" y="280" text-anchor="middle" fill="#b5c4d3" font-size="20"></text></svg>
+        <div class="map-legend"><span><i class="legend-dot selected-dot"></i> Geselecteerde coureurs</span><span id="map-quality">Gesimuleerde posities</span></div><p id="fastest-lap" class="fastest-lap" hidden></p></div>
+        <section id="driver-detail" class="driver-detail" aria-labelledby="detail-title" hidden>
+          <div class="detail-heading"><div><h3 id="detail-title">Coureurdetails</h3><p id="detail-source"></p></div><button id="close-driver-detail" class="quiet" aria-label="Coureurdetails sluiten">×</button></div>
+          <label class="sr-only" for="detail-lap">Ronde voor sectortijden</label><select id="detail-lap"><option value="latest">Laatste voltooide ronde</option></select>
+          <div class="detail-sectors" aria-label="De drie rondesectoren"><div><span>S1</span><strong id="detail-s1">—</strong></div><div><span>S2</span><strong id="detail-s2">—</strong></div><div><span>S3</span><strong id="detail-s3">—</strong></div></div>
+          <p id="detail-ahead"></p><p id="detail-attack" class="detail-attack"></p><p id="detail-assumption"></p>
+        </section>
         <div class="playback"><div class="playback-top"><button id="play" class="play-button" aria-label="Sessiereplay afspelen">▶</button><div class="playback-clock"><strong id="elapsed">00:00:00</strong><span id="replay-label">Sessiereplay</span></div><label class="sr-only" for="speed">Afspeelsnelheid</label><select id="speed"><option value="1">1×</option><option value="5">5×</option><option value="20" selected>20×</option><option value="60">60×</option></select><button id="end" class="quiet">Naar einde</button></div><label for="timeline" class="sr-only">Tijdstip in de sessie</label><input id="timeline" type="range" min="0" max="3600" value="0" step="1"><div class="timeline-labels"><span>Start sessie</span><span id="duration">—</span></div></div>
       </section>
       <aside class="insights" aria-label="Sessiedetails">
         <section class="weather panel" aria-labelledby="weather-title"><div class="panel-heading"><h2 id="weather-title">Baancondities</h2><span id="rain">Droog</span></div><div class="weather-values"><div><span>Baan</span><strong id="track-temp">—</strong></div><div><span>Lucht</span><strong id="air-temp">—</strong></div></div><p id="wind">—</p></section>
-        <section class="messages panel" aria-labelledby="messages-title"><div class="panel-heading"><h2 id="messages-title">Race control</h2><span id="message-count">0</span></div><div id="messages" class="message-list"></div></section>
+        <section class="messages panel" aria-labelledby="messages-title"><div class="panel-heading"><h2 id="messages-title">Race control</h2><span id="message-count">0</span></div><div id="messages" class="message-list" tabindex="0" role="region" aria-labelledby="messages-title"></div></section>
       </aside>
     </section>
     <section class="comparison panel" aria-labelledby="comparison-title"><div class="panel-heading"><div><h2 id="comparison-title">Ronde voor ronde</h2><p>Vergelijk het tempo van twee coureurs. Pit-out-ronden zijn gemarkeerd.</p></div><div id="comparison-legend"></div></div><div class="chart-wrap"><svg id="lap-chart" viewBox="0 0 1100 230" role="img" aria-labelledby="chart-title chart-desc"><title id="chart-title">Vergelijking van rondetijden</title><desc id="chart-desc">Rondetijden van de geselecteerde coureurs per voltooide ronde.</desc></svg></div><div id="comparison-summary" class="comparison-summary"></div></section>
     <footer><span>OpenF1 Pitwall <span class="footer-separator">/</span> Gebouwd voor het hele raceweekend</span><a href="https://openf1.org/" target="_blank" rel="noreferrer">Data van OpenF1</a><span>Onafhankelijk fanproject. Niet verbonden aan Formula 1.</span></footer>
   </main>
+  <dialog id="season-dialog" class="season-dialog" aria-labelledby="season-title">
+    <div class="season-head"><div><p class="eyebrow">Seizoensoverzicht</p><h2 id="season-title">Uitslagen &amp; kampioenschap</h2></div><button id="season-close" class="quiet" aria-label="Sluiten">×</button></div>
+    <div class="season-controls"><label for="season-event">Evenement</label><select id="season-event"></select><label for="season-session">Onderdeel</label><select id="season-session"></select></div>
+    <nav class="season-tabs" aria-label="Seizoensgegevens"><button data-season-tab="results" aria-current="true">Uitslagen</button><button data-season-tab="drivers">Coureursstand</button><button data-season-tab="teams">Constructeursstand</button></nav>
+    <p id="season-status" class="season-status" role="status" aria-live="polite">Kies een evenement om de officiële uitslagen te bekijken.</p>
+    <div class="season-scroll"><table class="season-table"><thead id="season-thead"></thead><tbody id="season-body"></tbody></table></div>
+  </dialog>
   <dialog id="install-dialog" aria-labelledby="install-title"><h2 id="install-title">Pitwall op je telefoon</h2><p>iPhone of iPad: open deze website in Safari, kies Deel en daarna ‘Zet op beginscherm’.</p><p>Android: open de website in Chrome en kies ‘App installeren’ in het menu.</p><p id="secure-context-help">Installatie en offline gebruik vereisen HTTPS. De website zelf werkt ook op het lokale netwerk.</p><form method="dialog"><button class="primary">Begrepen</button></form></dialog>
 </body>
 </html>

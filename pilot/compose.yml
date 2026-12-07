@@ -8,6 +8,11 @@ services:
     environment:
       OPENF1_UPSTREAM: ${OPENF1_UPSTREAM:-https://api.openf1.org/v1}
       OPENF1_TOKEN: ${OPENF1_TOKEN:-}
+      OPENF1_LOCAL_UPSTREAM: ${OPENF1_LOCAL_UPSTREAM:-http://172.17.0.1:8001/v1}
+      OPENF1_LOCAL_SESSION_FILE: /run/openf1-local/race-session.json
+      WEC_SNAPSHOT_FILE: /run/openf1-local/wec-current.json
+    volumes:
+      - ${PILOT_LOCAL_DATA:-/home/pi/docker/openf1-pilot/local-data}:/run/openf1-local:ro
     network_mode: bridge
     restart: unless-stopped
     read_only: true
